@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premium Karaoke-Style TTS (Mattias)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-gradient: #000000;
+            --panel-bg: rgba(255, 255, 255, 0.03);
+            --panel-border: rgba(255, 255, 255, 0.08);
+            --text-unspoken: rgba(255, 255, 255, 0.3);
+            --text-spoken: #fbbf24; /* Neon Yellow/Gold */
+            --text-current: #fde047;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+        }
+
+        body {
+            font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            background: #000000;
+            color: #e5e7eb;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            box-sizing: border-box;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 650px;
+            padding: 20px 16px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        header {
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 28px;
+            font-weight: 800;
+            margin: 0 0 8px 0;
+            background: linear-gradient(to right, #fde047, #f59e0b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .badge {
+            display: inline-block;
+            background: rgba(251, 191, 36, 0.1);
+            color: #fbbf24;
+            border: 1px solid rgba(251, 191, 36, 0.2);
+            padding: 4px 12px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        /* Glassmorphism Input Panel */
+        .input-panel {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-radius: 18px;
+            padding: 16px;
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.25);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 70px;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            color: #fff;
+            font-size: 15px;
+            padding: 12px;
+            box-sizing: border-box;
+            resize: vertical;
+            font-family: inherit;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: rgba(251, 191, 36, 0.5);
+            box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.15);
+        }
+
+        .btn-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        button {
+            padding: 12px 20px;
+            font-size: 15px;
+            font-weight: 600;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            font-family: inherit;
+        }
+
+        #playBtn {
+            background: #fbbf24;
+            color: #000;
+        }
+
+        #playBtn:hover {
+            background: #f59e0b;
+            transform: translateY(-1px);
+        }
+
+        #stopBtn {
+            background: rgba(239, 68, 68, 0.2);
+            color: #fca5a5;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+
+        #stopBtn:hover {
+            background: rgba(239, 68, 68, 0.3);
+            transform: translateY(-1px);
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+
+        /* Karaoke Screen Area */
+        .karaoke-screen {
+            background: rgba(255, 255, 255, 0.01);
+            border: 1px solid var(--panel-border);
+            border-radius: 18px;
+            padding: 24px 16px;
+            min-height: 110px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .karaoke-text {
+            font-size: 26px;
+            line-height: 1.5;
+            font-weight: 800;
+            text-align: center;
+            max-width: 100%;
+            word-wrap: break-word;
+        }
+
+        /* Paragraph break styling */
+        .paragraph {
+            margin-bottom: 20px;
+        }
+
+        .paragraph:last-child {
+            margin-bottom: 0;
+        }
+
+        /* Karaoke Word and Character styling */
+        .word {
+            display: inline-block;
+            margin: 0 5px;
+            color: var(--text-unspoken);
+            transition: color 0.15s ease, transform 0.2s ease;
+        }
+
+        .char {
+            display: inline-block;
+            color: inherit;
+            transition: color 0.1s ease;
+        }
+
+        /* Active word animation scale */
+        .word.active {
+            color: var(--text-current);
+            transform: scale(1.06);
+            text-shadow: 0 0 10px rgba(253, 224, 71, 0.4);
+        }
+
+        .word.spoken {
+            color: var(--text-spoken);
+        }
+
+        .char.highlighted {
+            color: var(--text-spoken);
+            text-shadow: 0 0 8px rgba(251, 191, 36, 0.6);
+        }
+
+        .status-bar {
+            margin-top: 16px;
+            font-size: 13px;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.5);
+            min-height: 20px;
+            text-align: center;
+            letter-spacing: 0.02em;
+        }
+
+        .rules-badge {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.4);
+            text-align: center;
+            line-height: 1.4;
+        }
+
+        /* Responsive styling */
+        @media (max-width: 600px) {
+            h1 { font-size: 22px; }
+            .karaoke-text { font-size: 20px; }
+            .container { padding: 12px 10px; gap: 15px; }
+            .input-panel { padding: 12px; border-radius: 14px; gap: 10px; }
+            textarea { height: 55px; font-size: 14px; padding: 10px; border-radius: 10px; }
+            button { padding: 10px 14px; font-size: 14px; border-radius: 10px; }
+            .karaoke-screen { padding: 16px 12px; min-height: 90px; border-radius: 14px; }
+            .status-bar { margin-top: 12px; font-size: 12px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Mattias TTS Karaoke</h1>
+            <span class="badge">sv-SE-MattiasNeural</span>
+        </header>
+
+        <div class="input-panel">
+            <textarea id="textInput">Klistra in din text (eller matematik) här... t.ex. f(x) = \sin(x) \cdot \sqrt{y}</textarea>
+            <div class="btn-group">
+                <button id="playBtn">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                    Spela upp
+                </button>
+                <button id="stopBtn">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h12V5H6v14z"/></svg>
+                    Stoppa
+                </button>
+            </div>
+            <div class="rules-badge">
+                Korta ord (≤3 bokstäver): 2s paus | Medellånga ord (4-6 bokstäver): 4s paus | Långa ord (≥7 bokstäver): 6s paus | Nytt stycke: 8s paus
+            </div>
+        </div>
+
+        <div class="karaoke-screen">
+            <div id="karaokeContainer" class="karaoke-text">
+                Klicka på "Spela upp" för att starta texten.
+            </div>
+        </div>
+        
+        <div id="statusBar" class="status-bar"></div>
+    </div>
+
+    <script>
+        let isPlaying = false;
+        let audioContext = null;
+        let currentSource = null;
+        let activeTypewriterPromise = null;
+        let typewriterCancelToken = { cancel: false };
+
+        const latexDictionary = {
+            "\\\\frac": " delat med ",
+            "\\\\cdot": " gånger ",
+            "\\\\times": " kryssprodukt ",
+            "\\\\div": " dividerat med ",
+            "\\\\pm": " plus minus ",
+            "\\\\mp": " minus plus ",
+            "\\\\sqrt": " roten ur ",
+            "\\\\implies": " medför att ",
+            "\\\\Rightarrow": " medför att ",
+            "\\\\iff": " om och endast om ",
+            "\\\\Leftrightarrow": " om och endast om ",
+            "\\\\in": " tillhör ",
+            "\\\\notin": " tillhör inte ",
+            "\\\\subset": " är en delmängd av ",
+            "\\\\cup": " union ",
+            "\\\\cap": " snitt ",
+            "\\\\emptyset": " tomma mängden ",
+            "\\\\forall": " för alla ",
+            "\\\\exists": " existerar ",
+            "\\\\to": " går mot ",
+            "\\\\rightarrow": " bildar ",
+            "\\\\leftarrow": " bildas från ",
+            "\\\\int": " integralen av ",
+            "\\\\iint": " dubbelintegralen av ",
+            "\\\\iiint": " trippelintegralen av ",
+            "\\\\oint": " linjeintegralen av ",
+            "\\\\sum": " summan av ",
+            "\\\\prod": " produkten av ",
+            "\\\\lim": " limes ",
+            "\\\\infty": " oändligheten ",
+            "\\\\partial": " partiell derivata av ",
+            "\\\\nabla": " nabla ",
+            "\\\\approx": " är ungefär lika med ",
+            "\\\\neq": " är inte lika med ",
+            "\\\\leq": " är mindre än eller lika med ",
+            "\\\\geq": " är större än eller lika med ",
+            "\\\\equiv": " är ekvivalent med ",
+            "\\\\propto": " är proportionell mot ",
+            "\\\\sin": " sinus ",
+            "\\\\cos": " cosinus ",
+            "\\\\tan": " tangens ",
+            "\\\\ln": " naturliga logaritmen av ",
+            "\\\\log": " logaritmen av ",
+            "\\\\exp": " e upphöjt till ",
+            "\\\\alpha": " alfa ",
+            "\\\\beta": " beta ",
+            "\\\\gamma": " gamma ",
+            "\\\\Gamma": " stora gamma ",
+            "\\\\delta": " delta ",
+            "\\\\Delta": " stora delta ",
+            "\\\\epsilon": " epsilon ",
+            "\\\\varepsilon": " epsilon ",
+            "\\\\zeta": " zeta ",
+            "\\\\eta": " eta ",
+            "\\\\theta": " theta ",
+            "\\\\Theta": " stora theta ",
+            "\\\\iota": " iota ",
+            "\\\\kappa": " kappa ",
+            "\\\\lambda": " lambda ",
+            "\\\\Lambda": " stora lambda ",
+            "\\\\mu": " my ",
+            "\\\\nu": " ny ",
+            "\\\\xi": " xi ",
+            "\\\\pi": " pi ",
+            "\\\\Pi": " stora pi ",
+            "\\\\rho": " ro ",
+            "\\\\sigma": " sigma ",
+            "\\\\Sigma": " stora sigma ",
+            "\\\\tau": " tau ",
+            "\\\\upsilon": " ypsilon ",
+            "\\\\phi": " fi ",
+            "\\\\varphi": " fi ",
+            "\\\\Phi": " stora fi ",
+            "\\\\chi": " ki ",
+            "\\\\psi": " psi ",
+            "\\\\Psi": " stora psi ",
+            "\\\\omega": " omega ",
+            "\\\\Omega": " stora omega "
+        };
+
+        function cleanTextForSpeech(text) {
+            let t = text;
+            
+            // Vanliga matematiska symboler till text
+            t = t.replace(/\+/g, " plus ");
+            t = t.replace(/=/g, " är lika med ");
+            t = t.replace(/\*/g, " gånger ");
+            t = t.replace(/</g, " mindre än ");
+            t = t.replace(/>/g, " större än ");
+            t = t.replace(/\|/g, " givet ");
+            t = t.replace(/!/g, " fakultet ");
+            t = t.replace(/%/g, " procent ");
+            t = t.replace(/&/g, " och ");
+            t = t.replace(/@/g, " snabel-a ");
+            t = t.replace(/~/g, " ungefär ");
+            t = t.replace(/\^/g, " upphöjt till ");
+            
+            // Subskript (t.ex. för kemi H_2O -> H 2 O)
+            t = t.replace(/_/g, " ");
+
+            // Rensa alla $ och \
+            t = t.replace(/\$/g, "");
+
+            // Clean LaTeX fraction formulas: \frac{A}{B} or \dfrac{A}{B} to "A delat med B"
+            t = t.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, " $1 delat med $2 ");
+            t = t.replace(/\\dfrac\{([^{}]+)\}\{([^{}]+)\}/g, " $1 delat med $2 ");
+
+            for (const [latexCommand, swedishWord] of Object.entries(latexDictionary)) {
+                const regex = new RegExp(latexCommand + "(?![a-zA-Z])", "g");
+                t = t.replace(regex, swedishWord);
+            }
+            
+            // Parenteser uttalas explicit
+            t = t.replace(/\(/g, " inom parentes ");
+            t = t.replace(/\)/g, " slut parentes ");
+            t = t.replace(/\[/g, " inom hakparentes ");
+            t = t.replace(/\]/g, " slut hakparentes ");
+            
+            // Måsvingar uttalas explicit om de är escapade
+            t = t.replace(/\\\{/g, " inom måsvinge ");
+            t = t.replace(/\\\}/g, " slut måsvinge ");
+            
+            // Bare braces {} (used for syntax grouping) are made silent
+            t = t.replace(/\{/g, " ");
+            t = t.replace(/\}/g, " ");
+
+            t = t.replace(/\\/g, " ");
+            
+            // Tillåt endast vanliga bokstäver, siffror och bindestreck/punkter
+            t = t.replace(/[^a-zA-ZåäöÅÄÖ0-9\-\.\,\?\s]/g, " ");
+            
+            // Rensa multipla mellanslag
+            t = t.replace(/\s+/g, " ");
+
+            return t.trim();
+        }
+
+        // Render entire text in spans so we can target words and letters individually
+        function renderKaraokeText(paragraphs) {
+            const container = document.getElementById('karaokeContainer');
+            container.innerHTML = "";
+
+            paragraphs.forEach((pText, pIdx) => {
+                const pDiv = document.createElement('div');
+                pDiv.className = "paragraph";
+                pDiv.id = `p-${pIdx}`;
+
+                const words = pText.split(/\s+/).filter(w => w.length > 0);
+                words.forEach((wordText, wIdx) => {
+                    const wordSpan = document.createElement('span');
+                    wordSpan.className = "word";
+                    wordSpan.id = `word-${pIdx}-${wIdx}`;
+
+                    // Wrap each letter in a span for typewriter highlight effect
+                    for (let char of wordText) {
+                        const charSpan = document.createElement('span');
+                        charSpan.className = "char";
+                        charSpan.innerText = char;
+                        wordSpan.appendChild(charSpan);
+                    }
+
+                    pDiv.appendChild(wordSpan);
+                    // Add space after word
+                    pDiv.appendChild(document.createTextNode(" "));
+                });
+
+                container.appendChild(pDiv);
+            });
+        }
+
+        function findSpeechBoundaries(audioBuffer) {
+            const channelData = audioBuffer.getChannelData(0);
+            const sampleRate = audioBuffer.sampleRate;
+            const length = channelData.length;
+            
+            // Find the peak amplitude to make threshold relative
+            let maxVal = 0;
+            for (let i = 0; i < length; i++) {
+                const val = Math.abs(channelData[i]);
+                if (val > maxVal) maxVal = val;
+            }
+            
+            // If audio is practically silent, return default boundaries
+            if (maxVal < 0.01) {
+                return { startMs: 0, endMs: audioBuffer.duration * 1000, speechDurationMs: audioBuffer.duration * 1000 };
+            }
+            
+            const threshold = maxVal * 0.05; // 5% of peak amplitude
+            
+            let startIndex = 0;
+            for (let i = 0; i < length; i++) {
+                if (Math.abs(channelData[i]) > threshold) {
+                    startIndex = i;
+                    break;
+                }
+            }
+            
+            let endIndex = length - 1;
+            for (let i = length - 1; i >= 0; i--) {
+                if (Math.abs(channelData[i]) > threshold) {
+                    endIndex = i;
+                    break;
+                }
+            }
+            
+            // Convert to milliseconds
+            const startMs = (startIndex / sampleRate) * 1000;
+            const endMs = (endIndex / sampleRate) * 1000;
+            
+            return {
+                startMs: startMs,
+                endMs: endMs,
+                speechDurationMs: Math.max(100, endMs - startMs)
+            };
+        }
+
+        function getCharWeight(char) {
+            const c = char.toLowerCase();
+            // Swedish vowels (vocalized, longer duration)
+            if ('aeiouyåäö'.includes(c)) {
+                return 2.5; 
+            }
+            // Swedish consonants (shorter, transient duration)
+            if ('abcdefghijklmnopqrstuvwxyzåäö'.includes(c)) {
+                return 1.0; 
+            }
+            // Symbols, numbers, punctuation
+            return 0.0; 
+        }
+
+        async function highlightLettersOneByOne(wordSpan, audioBuffer, token) {
+            const chars = wordSpan.querySelectorAll('.char');
+            if (chars.length === 0) return;
+
+            // 1. Find speech boundaries in the audio buffer
+            const boundaries = findSpeechBoundaries(audioBuffer);
+            
+            // 2. Calculate weights for all characters
+            let totalWeight = 0;
+            const weights = [];
+            chars.forEach(charSpan => {
+                const weight = getCharWeight(charSpan.innerText);
+                weights.push(weight);
+                totalWeight += weight;
+            });
+
+            // 3. Wait for the actual speech start (silence trim)
+            if (boundaries.startMs > 0) {
+                await new Promise(r => setTimeout(r, boundaries.startMs));
+            }
+
+            // 4. Highlight letters one by one based on weights
+            for (let i = 0; i < chars.length; i++) {
+                if (token.cancel || !isPlaying) break;
+                
+                chars[i].classList.add('highlighted');
+                
+                // Calculate delay for this character
+                let delayMs = 50; // default minimum fallback
+                if (totalWeight > 0) {
+                    delayMs = (weights[i] / totalWeight) * boundaries.speechDurationMs;
+                } else {
+                    delayMs = boundaries.speechDurationMs / chars.length;
+                }
+                
+                // Avoid zero or negative delays for smooth flow
+                delayMs = Math.max(10, delayMs);
+                
+                await new Promise(r => setTimeout(r, delayMs));
+            }
+        }
+
+        function stopPlayback() {
+            isPlaying = false;
+            typewriterCancelToken.cancel = true;
+            if (currentSource) {
+                try {
+                    currentSource.stop();
+                } catch(e){}
+                currentSource = null;
+            }
+            document.getElementById('statusBar').innerText = "Uppspelning stoppad.";
+        }
+
+        document.getElementById('stopBtn').addEventListener('click', stopPlayback);
+
+        document.getElementById('playBtn').addEventListener('click', async () => {
+            if (isPlaying) return;
+            isPlaying = true;
+            typewriterCancelToken = { cancel: false };
+
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioContext.state === 'suspended') {
+                await audioContext.resume();
+            }
+
+            const rawText = document.getElementById('textInput').value;
+            // Filter paragraphs
+            const paragraphs = rawText.split(/\n+/).filter(p => p.trim().length > 0);
+
+            // Render text on screen
+            renderKaraokeText(paragraphs);
+
+            const statusBar = document.getElementById('statusBar');
+
+            for (let p = 0; p < paragraphs.length; p++) {
+                if (!isPlaying) break;
+
+                const originalWords = paragraphs[p].split(/\s+/).filter(w => w.length > 0);
+
+                for (let w = 0; w < originalWords.length; w++) {
+                    if (!isPlaying) break;
+
+                    const wordSpan = document.getElementById(`word-${p}-${w}`);
+                    if (!wordSpan) continue;
+
+                    // Set active word style
+                    wordSpan.classList.add('active');
+                    statusBar.innerText = "Läser upp...";
+
+                    let audioBuffer = null;
+                    const cleanedWord = cleanTextForSpeech(originalWords[w]);
+
+                    try {
+                        const audioUrl = `/api/tts?word=${encodeURIComponent(cleanedWord)}`;
+                        const response = await fetch(audioUrl);
+                        const arrayBuffer = await response.arrayBuffer();
+                        audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+                    } catch (e) {
+                        console.error("Kunde inte hämta eller avkoda ljud:", e);
+                    }
+
+                    if (!isPlaying) break;
+
+                    if (audioContext.state === 'suspended') {
+                        await audioContext.resume();
+                    }
+
+                    if (audioBuffer) {
+                        await new Promise(resolve => {
+                            if (!isPlaying) { resolve(); return; }
+                            currentSource = audioContext.createBufferSource();
+                            currentSource.buffer = audioBuffer;
+                            currentSource.connect(audioContext.destination);
+                            currentSource.onended = () => {
+                                currentSource = null;
+                                resolve();
+                            };
+                            
+                            // Start audio
+                            currentSource.start(0);
+                            
+                            // Start highlighting concurrently (passing the audioBuffer)
+                            highlightLettersOneByOne(wordSpan, audioBuffer, typewriterCancelToken);
+                        });
+                    } else {
+                        // Fallback delay if audio fails
+                        await new Promise(r => setTimeout(r, 800));
+                    }
+
+                    if (!isPlaying) break;
+
+                    // Transition to spoken style
+                    wordSpan.classList.remove('active');
+                    wordSpan.classList.add('spoken');
+                    // Ensure all characters are highlighted when done
+                    wordSpan.querySelectorAll('.char').forEach(c => c.classList.add('highlighted'));
+
+                    // Calculate pauses
+                    const cleanWordOnlyLetters = cleanedWord.replace(/[^a-zA-ZåäöÅÄÖ]/g, "");
+                    const length = cleanWordOnlyLetters.length;
+                    
+                    let pauseTimeMs = 4000;
+                    if (length <= 3) {
+                        pauseTimeMs = 2000;
+                    } else if (length >= 7) {
+                        pauseTimeMs = 6000;
+                    }
+
+                    const isLastWordOfParagraph = (w === originalWords.length - 1);
+                    const isLastParagraph = (p === paragraphs.length - 1);
+
+                    if (isPlaying) {
+                        if (!isLastWordOfParagraph) {
+                            statusBar.innerText = `Pausar i ${pauseTimeMs/1000} sekunder...`;
+                            await new Promise(resolve => setTimeout(resolve, pauseTimeMs));
+                        } else if (!isLastParagraph) {
+                            const paragraphPauseMs = 8000;
+                            statusBar.innerText = `Styckespaus i ${paragraphPauseMs/1000} sekunder...`;
+                            await new Promise(resolve => setTimeout(resolve, paragraphPauseMs));
+                        }
+                    }
+                }
+            }
+
+            if (isPlaying) {
+                statusBar.innerText = "Färdig!";
+                isPlaying = false;
+            }
+        });
+    </script>
+</body>
+</html>
+
